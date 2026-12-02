@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Échappe-toi">
+<meta name="theme-color" content="#0b3d5c">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Échappe-toi</title>
+<style>
+  :root { --bleu:#0b3d5c; --vague:#1e88e5; --jaune:#ffd23f; --blanc:#fff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0b3d5c; touch-action:none; overscroll-behavior:none;
+    font-family: "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; color:#fff; }
+  canvas { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; }
+
+  /* Commandes tactiles */
+  .ctrl { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); display:none; z-index:5; gap:14px; }
+  .ctrl.on { display:flex; }
+  #ctrlG { left:calc(16px + env(safe-area-inset-left)); }
+  #ctrlD { right:calc(16px + env(safe-area-inset-right)); }
+  .btn { width:74px; height:74px; border-radius:50%; background:rgba(255,255,255,.18); border:3px solid rgba(255,255,255,.6);
+    display:flex; align-items:center; justify-content:center; font-size:38px; color:#fff; touch-action:none; }
+  .btn.down { background:rgba(255,210,63,.7); transform:scale(.94); }
+  #bSaut { width:92px; height:92px; font-size:30px; font-weight:bold; }
+  #bPause { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); width:48px; height:48px;
+    font-size:22px; z-index:6; display:none; }
+  #bPause.on { display:flex; }
+
+  /* Écrans */
+  .ecran { position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center;
+    background:linear-gradient(180deg, rgba(11,61,92,.92), rgba(30,136,229,.92)); text-align:center;
+    padding: env(safe-area-inset-top) calc(20px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(20px + env(safe-area-inset-left)); }
+  .ecran.on { display:flex; }
+  h1 { font-size:clamp(34px, 9vh, 64px); margin:0 0 4px; color:var(--jaune); text-shadow:0 4px 0 #0b3d5c; letter-spacing:1px; }
+  h2 { font-size:clamp(24px, 7vh, 44px); margin:0 0 8px; color:var(--jaune); text-shadow:0 3px 0 #0b3d5c; }
+  p { margin:4px 0; font-size:clamp(14px, 4vh, 20px); }
+  .mondes { display:flex; gap:18px; margin-top:14px; flex-wrap:wrap; justify-content:center; }
+  .carte { width:min(40vw, 240px); padding:14px 10px; border-radius:20px; border:4px solid #fff; cursor:pointer; color:#fff;
+    font-size:clamp(18px, 5vh, 26px); font-weight:bold; box-shadow:0 6px 0 rgba(0,0,0,.25); }
+  .carte small { display:block; font-size:clamp(12px, 3.2vh, 15px); font-weight:normal; margin-top:6px; opacity:.95; }
+  .carte .emo { font-size:clamp(32px, 10vh, 54px); display:block; }
+  .carte:active { transform:translateY(3px); box-shadow:0 3px 0 rgba(0,0,0,.25); }
+  #cJungle { background:linear-gradient(160deg, #2e9e4f, #146b34); }
+  #cVille { background:linear-gradient(160deg, #f08a24, #b4462a); }
+  .gros { margin-top:14px; padding:12px 28px; font-size:clamp(18px, 5vh, 26px); font-weight:bold; border-radius:40px; border:none;
+    background:var(--jaune); color:#0b3d5c; box-shadow:0 5px 0 #b38f00; cursor:pointer; font-family:inherit; }
+  .gros.sec { background:#fff; box-shadow:0 5px 0 #9bb; }
+  .gros:active { transform:translateY(3px); box-shadow:0 2px 0 #b38f00; }
+  .ligne { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  #tourne { z-index:20; }
+  #tourne .tel { font-size:64px; animation:tourne 1.6s ease-in-out infinite; }
+  @keyframes tourne { 0%,20% { transform:rotate(0) } 60%,100% { transform:rotate(-90deg) } }
+  @media (orientation: portrait) { #tourne.peut { display:flex; } }
+  .son { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:calc(14px + env(safe-area-inset-left)); z-index:11;
+    font-size:26px; background:none; border:none; color:#fff; cursor:pointer; }
+</style>
+</head>
+<body>
+<canvas id="jeu"></canvas>
+
+<div class="ctrl" id="ctrlG">
+  <div class="btn" id="bGauche" aria-label="Gauche">◀</div>
+  <div class="btn" id="bDroite" aria-label="Droite">▶</div>
+</div>
+<div class="ctrl" id="ctrlD">
+  <div class="btn" id="bSaut" aria-label="Sauter">SAUT</div>
+</div>
+<div class="btn" id="bPause" aria-label="Pause">❚❚</div>
+
+<!-- Accueil -->
+<div class="ecran on" id="eAccueil">
+  <button class="son" id="bSon" aria-label="Son">🔊</button>
+  <h1>Échappe-toi !</h1>
+  <p>Une grosse vague arrive. Cours jusqu'au refuge en moins d'une minute !</p>
+  <div class="mondes">
+    <div class="carte" id="cJungle"><span class="emo">🌴</span>Jungle<small id="rJungle">Arbres qui tombent, sangliers, éléphants</small></div>
+    <div class="carte" id="cVille"><span class="emo">🏙️</span>Ville<small id="rVille">Débris, voitures, trains</small></div>
+  </div>
+  <p style="margin-top:12px;opacity:.85">◀ ▶ pour courir · SAUT pour sauter · ramasse les étoiles ⭐</p>
+</div>
+
+<!-- Pause -->
+<div class="ecran" id="ePause">
+  <h2>Pause</h2>
+  <div class="ligne">
+    <button class="gros" id="bReprendre">Reprendre</button>
+    <button class="gros sec" id="bQuitter">Menu</button>
+  </div>
+</div>
+
+<!-- Fin de partie -->
+<div class="ecran" id="eFin">
+  <h2 id="fTitre">Bravo !</h2>
+  <p id="fTexte"></p>
+  <p id="fEtoiles" style="font-size:clamp(20px,6vh,30px)"></p>
+  <div class="ligne">
+    <button class="gros" id="bRejouer">Rejouer</button>
+    <button class="gros sec" id="bMenu">Changer de monde</button>
+  </div>
+</div>
+
+<!-- Orientation -->
+<div class="ecran peut" id="tourne">
+  <div class="tel">📱</div>
+  <h2>Tourne ton téléphone</h2>
+  <p>Le jeu se joue en mode paysage.</p>
+</div>
+
+<script>
+"use strict";
+// =====================================================================
+//  Échappe-toi ! — jeu de plateforme original, sans dépendance externe.
+//  Aucune donnée personnelle collectée : seuls les meilleurs scores sont
+//  gardés dans le navigateur (localStorage) de l'appareil.
+// =====================================================================
+
+// ---------- Réglages principaux (faciles à modifier) ----------
+const REGLAGES = {
+  dureePartie: 60,       // secondes
+  longueurNiveau: 10800, // pixels jusqu'au refuge
+  vitesseJoueur: 270,    // pixels / seconde
+  gravite: 2300,
+  forceSaut: 860,
+  departVague: -520,     // position de départ de la vague
+};
+
+const H = 450;            // hauteur logique de l'écran
+const SOL = 345;          // hauteur du sol (haut de la terre)
+let VW = 800;             // largeur logique (dépend de l'écran)
+const cv = document.getElementById('jeu');
+const cx = cv.getContext('2d');
+let echelle = 1;
+
+function redim() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = window.innerWidth, h = window.innerHeight;
+  echelle = h / H;
+  VW = w / echelle;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cx.setTransform(dpr * echelle, 0, 0, dpr * echelle, 0, 0);
+}
+window.addEventListener('resize', redim);
+window.addEventListener('orientationchange', () => setTimeout(redim, 200));
+redim();
+
+// ---------- Hasard reproductible (niveaux identiques à chaque partie) ----------
+function aleatoire(graine) {
+  let s = graine >>> 0;
+  return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------- Sauvegarde locale (meilleurs scores uniquement) ----------
+function lireRecord(monde) { try { return JSON.parse(localStorage.getItem('echappe-' + monde)) || null; } catch (e) { return null; } }
+function ecrireRecord(monde, r) { try { localStorage.setItem('echappe-' + monde, JSON.stringify(r)); } catch (e) {} }
+
+// ---------- Son (généré, aucun fichier externe) ----------
+const Son = {
+  ctx: null, actif: true, musique: null,
+  init() { if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} },
+  bip(freq, duree, type = 'square', vol = .12, glisse = 0) {
+    if (!this.actif || !this.ctx) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (glisse) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + glisse), t + duree);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + duree + .02);
+  },
+  saut() { this.bip(330, .18, 'square', .08, 400); },
+  etoile() { this.bip(988, .08, 'sine', .15); setTimeout(() => this.bip(1319, .14, 'sine', .15), 70); },
+  choc() { this.bip(160, .25, 'sawtooth', .12, -100); },
+  plouf() { this.bip(500, .35, 'sine', .14, -380); },
+  victoire() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.bip(f, .22, 'triangle', .14), i * 130)); },
+  rate() { [440, 370, 311].forEach((f, i) => setTimeout(() => this.bip(f, .25, 'triangle', .12), i * 160)); },
+  // Petite mélodie originale en boucle
+  demarrerMusique() {
+    if (!this.ctx || this.musique) return;
+    const notes = [0, 4, 7, 9, 7, 4, 2, 4, 0, 4, 7, 12, 9, 7, 4, 2];
+    const basse = [0, 0, 5, 5, 7, 7, 5, 5];
+    let i = 0;
+    this.musique = setInterval(() => {
+      if (!this.actif || etat !== 'jeu') return;
+      const n = notes[i % notes.length];
+      this.bip(392 * Math.pow(2, n / 12), .14, 'triangle', .045);
+      if (i % 2 === 0) this.bip(98 * Math.pow(2, basse[(i / 2) % basse.length] / 12), .22, 'sine', .07);
+      i++;
+    }, 170);
+  },
+};
+
+// ---------- Entrées (tactile + clavier) ----------
+const touches = { g: false, d: false, saut: false };
+let tamponSaut = 0;
+function lierBouton(id, cle) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); Son.init(); touches[cle] = true; el.classList.add('down'); if (cle === 'saut') tamponSaut = .14; };
+  const off = e => { e.preventDefault(); touches[cle] = false; el.classList.remove('down'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+}
+lierBouton('bGauche', 'g'); lierBouton('bDroite', 'd'); lierBouton('bSaut', 'saut');
+const clav = { ArrowLeft: 'g', KeyA: 'g', KeyQ: 'g', ArrowRight: 'd', KeyD: 'd', ArrowUp: 'saut', Space: 'saut', KeyW: 'saut', KeyZ: 'saut' };
+window.addEventListener('keydown', e => { const k = clav[e.code]; if (k) { e.preventDefault(); Son.init(); if (k === 'saut' && !touches.saut) tamponSaut = .14; touches[k] = true; }
+  if (e.code === 'Escape' || e.code === 'KeyP') basculerPause(); });
+window.addEventListener('keyup', e => { const k = clav[e.code]; if (k) touches[k] = false; });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+// ---------- Mondes ----------
+const MONDES = {
+  jungle: {
+    nom: 'Jungle', graine: 7,
+    ciel: ['#7fd3ff', '#d9f7ff'], loin: '#5fae7a', milieu: '#2f8a4c', herbe: '#5cc23a', terre: '#8a5a2b', eau: '#3aa7d8',
+    types: [['arbre', 3], ['sanglier', 3], ['trou', 2], ['noix', 2], ['rocher', 2], ['elephants', 1], ['plateforme', 2]],
+  },
+  ville: {
+    nom: 'Ville', graine: 21,
+    ciel: ['#ffb36b', '#ffe8c2'], loin: '#c98a77', milieu: '#7d6a8f', herbe: '#b9b9b9', terre: '#555a66', eau: '#4a90c2',
+    types: [['debris', 3], ['voiture', 3], ['trou', 2], ['train', 2], ['barriere', 2], ['plateforme', 2]],
+  },
+};
+
+// ---------- État du jeu ----------
+let etat = 'menu';  // menu | compte | jeu | pause | fin
+let monde = null, niv = null, joueur = null, vague = null, temps = 0, compte = 0, secousse = 0;
+let camX = 0, particules = [];
+
+function choisir(rng, liste) {
+  const tot = liste.reduce((s, x) => s + x[1], 0); let r = rng() * tot;
+  for (const [t, p] of liste) { if ((r -= p) < 0) return t; } return liste[0][0];
+}
+
+function genererNiveau(cleMonde) {
+  const M = MONDES[cleMonde], rng = aleatoire(M.graine), L = REGLAGES.longueurNiveau;
+  const n = { trous: [], solides: [], plateformes: [], obstacles: [], etoiles: [], fin: L };
+  const etoilesArc = (x, y, nb = 3, ecart = 46) => { for (let i = 0; i < nb; i++) n.etoiles.push({ x: x + i * ecart, y: y - Math.sin(i / (nb - 1 || 1) * Math.PI) * 40, pris: false }); };
+  // Sac mélangé : chaque type d'obstacle revient régulièrement (variété garantie)
+  let x = 750, sac = [];
+  const remplirSac = () => { for (const [t, nb] of M.types) for (let i = 0; i < nb; i++) sac.push(t);
+    for (let i = sac.length - 1; i > 0; i--) { const k = Math.floor(rng() * (i + 1)); [sac[i], sac[k]] = [sac[k], sac[i]]; } };
+  // Les premiers obstacles sont simples pour apprendre
+  const debut = cleMonde === 'jungle' ? ['rocher', 'arbre'] : ['barriere', 'debris'];
+  while (x < L - 700) {
+    if (!sac.length) remplirSac();
+    let t = debut.length ? debut.shift() : sac.pop();
+    if ((t === 'elephants' || t === 'train') && x < 2200) { sac.unshift(t); t = cleMonde === 'jungle' ? 'sanglier' : 'voiture'; }
+    switch (t) {
+      case 'trou': { const w = 100 + Math.floor(rng() * 50); n.trous.push({ x, w }); etoilesArc(x + w / 2 - 46, SOL - 120); x += w + 400; break; }
+      case 'rocher': case 'barriere': { const h = 46 + Math.floor(rng() * 20), w = t === 'rocher' ? 70 : 60;
+        n.solides.push({ x, y: SOL - h, w, h, style: t }); n.etoiles.push({ x: x + w / 2, y: SOL - h - 60, pris: false }); x += 420; break; }
+      case 'arbre': n.obstacles.push({ type: 'arbre', x, angle: 0, phase: 'debout', t: 0, h: 130 }); x += 520; break;
+      case 'sanglier': case 'voiture': n.obstacles.push({ type: t, x0: x + 260, x: x + 260, actif: false, v: t === 'voiture' ? 250 : 190, w: t === 'voiture' ? 96 : 64, h: t === 'voiture' ? 44 : 40 });
+        etoilesArc(x, SOL - 120); x += 470; break;
+      case 'noix': case 'debris': n.obstacles.push({ type: t, x, y: -60, phase: 'attente', t: 0, w: t === 'debris' ? 54 : 40, h: t === 'debris' ? 48 : 36, vy: 0 });
+        x += 420; break;
+      case 'elephants': case 'train': n.obstacles.push({ type: t, x, w: 150, decal: rng() * 4 }); x += 560; break;
+      case 'plateforme': { const nb = 2, base = SOL - 105;
+        for (let i = 0; i < nb; i++) { const px = x + i * 210, py = base - i * 55; n.plateformes.push({ x: px, y: py, w: 150 }); etoilesArc(px + 29, py - 34, 3, 46); }
+        x += 520; break; }
+    }
+  }
+  // Morceaux de sol (le sol est coupé là où il y a des trous)
+  n.sol = []; let d = -2000;
+  for (const tr of n.trous) { n.sol.push({ x: d, w: tr.x - d }); d = tr.x + tr.w; }
+  n.sol.push({ x: d, w: L + 3000 - d });
+  return n;
+}
+
+function nouvellePartie(cleMonde) {
+  monde = cleMonde; niv = genererNiveau(cleMonde);
+  joueur = { x: 140, y: SOL - 52, w: 30, h: 52, vx: 0, vy: 0, sol: true, invu: 0, etourdi: 0, coyote: 0, dir: 1, anim: 0, etoiles: 0 };
+  vague = { x: REGLAGES.departVague, vitesse: (REGLAGES.longueurNiveau - REGLAGES.departVague + 60) / REGLAGES.dureePartie };
+  temps = 0; compte = 3; secousse = 0; particules = []; camX = joueur.x - VW * .3;
+  for (const k in touches) touches[k] = false;
+  etat = 'compte';
+  afficher(null); controles(true);
+  Son.init(); Son.demarrerMusique();
+}
+
+// ---------- Collisions ----------
+const chevauche = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+function solidesActuels() {
+  const s = [];
+  for (const g of niv.sol) s.push({ x: g.x, y: SOL, w: g.w, h: 200 });
+  for (const b of niv.solides) s.push(b);
+  for (const o of niv.obstacles) {
+    if (o.type === 'arbre' && o.phase === 'tombe' && o.t >= 1) s.push({ x: o.x - o.h, y: SOL - 30, w: o.h + 14, h: 30 });
+    if ((o.type === 'noix' || o.type === 'debris') && o.phase === 'pose') s.push({ x: o.x - o.w / 2, y: SOL - o.h, w: o.w, h: o.h });
+  }
+  return s;
+}
+
+function toucher(forceRecul = 230) {
+  if (joueur.invu > 0) return;
+  joueur.invu = 1.3; joueur.etourdi = .38; joueur.vx = -forceRecul; joueur.vy = -420; joueur.sol = false;
+  secousse = .25; Son.choc();
+  for (let i = 0; i < 10; i++) particules.push({ x: joueur.x + 15, y: joueur.y + 20, vx: (Math.random() - .5) * 300, vy: -Math.random() * 300, vie: .6, c: '#ffd23f' });
+}
+
+// ---------- Mise à jour ----------
+function maj(dt) {
+  if (etat === 'compte') { compte -= dt; if (compte <= 0) etat = 'jeu'; majParticules(dt); return; }
+  if (etat !== 'jeu') return;
+  temps += dt;
+  const j = joueur, R = REGLAGES;
+
+  // Déplacement horizontal
+  if (j.etourdi > 0) j.etourdi -= dt;
+  else {
+    const dir = (touches.d ? 1 : 0) - (touches.g ? 1 : 0);
+    const cible = dir * R.vitesseJoueur;
+    const acc = j.sol ? 2200 : 1400;
+    if (j.vx < cible) j.vx = Math.min(cible, j.vx + acc * dt); else if (j.vx > cible) j.vx = Math.max(cible, j.vx - acc * dt);
+    if (dir) j.dir = dir;
+  }
+  // Saut (avec petite tolérance pour les enfants)
+  if (tamponSaut > 0) tamponSaut -= dt;
+  j.coyote = j.sol ? .12 : j.coyote - dt;
+  if (tamponSaut > 0 && j.coyote > 0 && j.etourdi <= 0) { j.vy = -R.forceSaut; j.sol = false; j.coyote = 0; tamponSaut = 0; Son.saut(); }
+  if (!touches.saut && j.vy < -380) j.vy = -380; // saut plus court si on relâche
+  j.vy = Math.min(j.vy + R.gravite * dt, 1300);
+
+  // Axe X
+  const sol = solidesActuels();
+  j.x += j.vx * dt;
+  if (j.x < camX - 20) j.x = camX - 20;
+  for (const b of sol) if (chevauche(j, b)) { if (j.vx > 0) j.x = b.x - j.w; else if (j.vx < 0) j.x = b.x + b.w; j.vx = 0; }
+  // Axe Y
+  const yAvant = j.y; j.y += j.vy * dt; j.sol = false;
+  for (const b of sol) if (chevauche(j, b)) {
+    if (j.vy > 0) { j.y = b.y - j.h; j.vy = 0; j.sol = true; } else { j.y = b.y + b.h; j.vy = 0; }
+  }
+  for (const p of niv.plateformes) {
+    if (j.vy >= 0 && yAvant + j.h <= p.y + 1 && j.y + j.h >= p.y && j.x + j.w > p.x && j.x < p.x + p.w) { j.y = p.y - j.h; j.vy = 0; j.sol = true; }
+  }
+  // Chute dans un trou : on ressort au bord, sans gravité
+  if (j.y > SOL + 70) {
+    const tr = niv.trous.find(t => j.x + j.w > t.x - 10 && j.x < t.x + t.w + 10) || { x: j.x };
+    Son.plouf();
+    for (let i = 0; i < 14; i++) particules.push({ x: j.x + 15, y: SOL + 20, vx: (Math.random() - .5) * 260, vy: -Math.random() * 380, vie: .7, c: '#bfe9ff' });
+    j.x = tr.x - 60; j.y = SOL - j.h - 10; j.vx = 0; j.vy = -200; j.invu = 1; j.etourdi = .3; secousse = .2;
+  }
+  if (j.invu > 0) j.invu -= dt;
+  j.anim += Math.abs(j.vx) * dt * .045;
+
+  // Obstacles
+  const boiteJ = { x: j.x + 4, y: j.y + 4, w: j.w - 8, h: j.h - 6 };
+  for (const o of niv.obstacles) majObstacle(o, dt, boiteJ);
+
+  // Étoiles
+  for (const e of niv.etoiles) if (!e.pris && Math.abs(e.x - (j.x + j.w / 2)) < 28 && Math.abs(e.y - (j.y + j.h / 2)) < 36) {
+    e.pris = true; j.etoiles++; Son.etoile();
+    for (let i = 0; i < 6; i++) particules.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 200, vy: (Math.random() - .5) * 200, vie: .4, c: '#fff59d' });
+  }
+
+  // Vague
+  vague.x += vague.vitesse * dt;
+  const ecart = j.x - vague.x;
+  if (ecart < 220) secousse = Math.max(secousse, .06);
+  if (ecart < 6) return finir(false);
+  if (j.x >= niv.fin) return finir(true);
+  if (temps >= REGLAGES.dureePartie) return finir(false);
+
+  // Caméra
+  const cible = j.x - VW * .3;
+  camX += (cible - camX) * Math.min(1, dt * 6);
+  if (secousse > 0) secousse -= dt;
+  majParticules(dt);
+}
+
+function majParticules(dt) {
+  for (const p of particules) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt; p.vie -= dt; }
+  particules = particules.filter(p => p.vie > 0);
+}
+
+function majObstacle(o, dt, bj) {
+  const j = joueur;
+  switch (o.type) {
+    case 'arbre':
+      if (o.phase === 'debout' && j.x > o.x - 390) { o.phase = 'tombe'; o.t = 0; }
+      if (o.phase === 'tombe' && o.t < 1) {
+        o.t = Math.min(1, o.t + dt / .85); o.angle = -Math.PI / 2 * o.t * o.t;
+        if (o.t < 1) for (let k = .3; k <= 1; k += .1) { // le tronc qui tombe peut toucher
+          const px = o.x + Math.sin(o.angle) * o.h * k, py = SOL - Math.cos(o.angle) * o.h * k;
+          if (px > bj.x && px < bj.x + bj.w && py > bj.y && py < bj.y + bj.h) { toucher(); break; }
+        }
+        if (o.t >= 1) secousse = .15;
+      }
+      break;
+    case 'sanglier': case 'voiture':
+      if (!o.actif && j.x > o.x0 - VW * .75) o.actif = true;
+      if (o.actif && o.x > camX - 300) {
+        o.x -= o.v * dt;
+        if (chevauche(bj, { x: o.x + 6, y: SOL - o.h + 6, w: o.w - 12, h: o.h - 6 })) toucher();
+      }
+      break;
+    case 'noix': case 'debris':
+      if (o.phase === 'attente' && j.x > o.x - 330) { o.phase = 'alerte'; o.t = 0; }
+      else if (o.phase === 'alerte') { o.t += dt; if (o.t > .7) { o.phase = 'chute'; o.y = -60; o.vy = 0; } }
+      else if (o.phase === 'chute') {
+        o.vy += 1800 * dt; o.y += o.vy * dt;
+        if (chevauche(bj, { x: o.x - o.w / 2, y: o.y, w: o.w, h: o.h })) toucher();
+        if (o.y + o.h >= SOL) { o.y = SOL - o.h; o.phase = 'pose'; secousse = .12; }
+      }
+      break;
+    case 'elephants': case 'train': {
+      const cycle = (temps + o.decal) % 5.2;
+      o.alerte = cycle < 1.4; o.passe = cycle >= 1.4 && cycle < 3.2; o.cycle = cycle;
+      if (o.passe && chevauche(bj, { x: o.x, y: SOL - 170, w: o.w, h: 170 })) {
+        toucher(260);
+      }
+      break;
+    }
+  }
+}
+
+function finir(gagne) {
+  etat = 'fin'; controles(false);
+  const total = niv.etoiles.length, reste = Math.max(0, REGLAGES.dureePartie - temps);
+  const t = document.getElementById('fTitre'), tx = document.getElementById('fTexte'), et = document.getElementById('fEtoiles');
+  if (gagne) {
+    Son.victoire();
+    t.textContent = 'Bravo, tu es à l\'abri !';
+    tx.textContent = `Tu as atteint le refuge avec ${reste.toFixed(1).replace('.', ',')} s d'avance sur la vague.`;
+    const r = lireRecord(monde) || { etoiles: 0, gagne: false };
+    ecrireRecord(monde, { etoiles: Math.max(r.etoiles, joueur.etoiles), gagne: true });
+  } else {
+    Son.rate();
+    t.textContent = 'Plouf ! La vague t\'a rattrapé';
+    tx.textContent = `Pas de souci, tu flottes sur ta bouée. Tu étais à ${Math.round(joueur.x / niv.fin * 100)} % du chemin. Réessaie !`;
+    const r = lireRecord(monde) || { etoiles: 0, gagne: false };
+    ecrireRecord(monde, { etoiles: Math.max(r.etoiles, joueur.etoiles), gagne: r.gagne });
+  }
+  et.textContent = `⭐ ${joueur.etoiles} / ${total}`;
+  setTimeout(() => afficher('eFin'), 900);
+}
+
+// ---------- Dessin ----------
+function dessiner() {
+  const ts = performance.now() / 1000;
+  cx.save();
+  cx.clearRect(0, 0, VW, H);
+  if (!niv) { dessinerFondMenu(ts); cx.restore(); return; }
+  const M = MONDES[monde];
+  const sx = secousse > 0 ? (Math.random() - .5) * 8 : 0, sy = secousse > 0 ? (Math.random() - .5) * 6 : 0;
+
+  // Ciel
+  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, M.ciel[0]); g.addColorStop(1, M.ciel[1]);
+  cx.fillStyle = g; cx.fillRect(0, 0, VW, H);
+  cx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 6; i++) { const x = ((i * 310 - camX * .08) % (VW + 300) + VW + 300) % (VW + 300) - 150; nuage(x, 40 + (i * 37) % 70, 1 + (i % 3) * .3); }
+  cx.translate(sx, sy);
+  if (monde === 'jungle') decorJungle(M); else decorVille(M);
+
+  cx.save(); cx.translate(-camX, 0);
+  // Sol
+  for (const s of niv.sol) {
+    if (s.x + s.w < camX - 50 || s.x > camX + VW + 50) continue;
+    cx.fillStyle = M.terre; cx.fillRect(s.x, SOL, s.w, H - SOL);
+    cx.fillStyle = M.herbe; cx.fillRect(s.x, SOL, s.w, 12);
+    if (monde === 'ville') { cx.fillStyle = '#e8e8e8'; for (let x = Math.ceil(Math.max(s.x, camX - 40) / 80) * 80; x < Math.min(s.x + s.w, camX + VW + 40); x += 80) cx.fillRect(x, SOL + 40, 40, 6); }
+  }
+  // Trous avec de l'eau
+  for (const t of niv.trous) {
+    if (t.x + t.w < camX - 50 || t.x > camX + VW + 50) continue;
+    cx.fillStyle = M.eau; cx.fillRect(t.x, SOL + 40 + Math.sin(ts * 3) * 3, t.w, H);
+    if (monde === 'jungle') { // un crocodile qui dort (décor)
+      const cxr = t.x + t.w / 2 + Math.sin(ts) * 15; cx.fillStyle = '#3c7a3a';
+      cx.beginPath(); cx.ellipse(cxr, SOL + 44, 26, 7, 0, Math.PI, 0); cx.fill();
+      cx.fillStyle = '#fff'; cx.fillRect(cxr + 12, SOL + 36, 5, 4); cx.fillStyle = '#000'; cx.fillRect(cxr + 14, SOL + 37, 2, 2);
+    } else { // plots de chantier
+      for (const px of [t.x - 18, t.x + t.w + 4]) { cx.fillStyle = '#ff7b00'; cx.beginPath(); cx.moveTo(px, SOL); cx.lineTo(px + 7, SOL - 24); cx.lineTo(px + 14, SOL); cx.fill(); cx.fillStyle = '#fff'; cx.fillRect(px + 4, SOL - 14, 6, 4); }
+    }
+  }
+  // Plateformes
+  for (const p of niv.plateformes) {
+    if (monde === 'jungle') { cx.fillStyle = '#8b5a2b'; arrondi(p.x, p.y, p.w, 16, 6); cx.fill(); cx.fillStyle = '#6fd04a'; arrondi(p.x - 4, p.y - 4, p.w + 8, 9, 5); cx.fill(); }
+    else { cx.fillStyle = '#4a4f5c'; cx.fillRect(p.x, p.y, p.w, 14); cx.fillStyle = '#f2c14e'; for (let x = p.x; x < p.x + p.w; x += 24) cx.fillRect(x, p.y, 12, 4);
+      cx.fillStyle = '#333'; cx.fillRect(p.x + 10, p.y + 14, 6, SOL - p.y - 14); cx.fillRect(p.x + p.w - 16, p.y + 14, 6, SOL - p.y - 14); }
+  }
+  // Obstacles fixes
+  for (const b of niv.solides) {
+    if (b.style === 'rocher') { cx.fillStyle = '#8c8c8c'; arrondi(b.x, b.y, b.w, b.h, 18); cx.fill(); cx.fillStyle = '#a8a8a8'; arrondi(b.x + 8, b.y + 6, b.w * .45, b.h * .35, 10); cx.fill(); }
+    else { cx.fillStyle = '#fff'; cx.fillRect(b.x, b.y, b.w, b.h); cx.fillStyle = '#e53935'; for (let k = 0; k < 3; k++) cx.fillRect(b.x, b.y + 6 + k * (b.h / 3), b.w, b.h / 7); }
+  }
+  // Obstacles animés
+  for (const o of niv.obstacles) dessinerObstacle(o, ts);
+  // Étoiles
+  for (const e of niv.etoiles) if (!e.pris) etoile(e.x, e.y + Math.sin(ts * 4 + e.x) * 3, 12);
+  // Arrivée
+  dessinerRefuge(niv.fin, ts);
+  // Joueur
+  dessinerJoueur(ts);
+  // Particules
+  for (const p of particules) { cx.globalAlpha = Math.max(0, p.vie * 1.6); cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, 4, 0, 7); cx.fill(); }
+  cx.globalAlpha = 1;
+  // Vague
+  dessinerVague(ts);
+  cx.restore();
+  cx.restore();
+  dessinerHUD();
+}
+
+function arrondi(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+function nuage(x, y, s) { cx.beginPath(); cx.arc(x, y, 18 * s, 0, 7); cx.arc(x + 22 * s, y - 8 * s, 22 * s, 0, 7); cx.arc(x + 46 * s, y, 17 * s, 0, 7); cx.fill(); }
+function etoile(x, y, r) {
+  cx.fillStyle = '#ffd23f'; cx.strokeStyle = '#e09b00'; cx.lineWidth = 2; cx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; cx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  cx.closePath(); cx.fill(); cx.stroke();
+}
+
+function decorJungle(M) {
+  // Collines lointaines
+  cx.fillStyle = M.loin; cx.beginPath(); cx.moveTo(0, H);
+  for (let x = 0; x <= VW + 20; x += 20) { const wx = x + camX * .2; cx.lineTo(x, 250 - Math.sin(wx * .004) * 40 - Math.sin(wx * .011) * 18); }
+  cx.lineTo(VW, H); cx.fill();
+  // Palmiers
+  const off = camX * .5;
+  for (let i = Math.floor(off / 170) - 1; i < (off + VW) / 170 + 1; i++) {
+    const x = i * 170 - off + ((i * 53) % 60), h = 110 + ((i * 37) % 60);
+    cx.strokeStyle = '#6b4a2b'; cx.lineWidth = 9; cx.beginPath(); cx.moveTo(x, SOL); cx.quadraticCurveTo(x + 12, SOL - h / 2, x + 4, SOL - h); cx.stroke();
+    cx.fillStyle = M.milieu;
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * .65; cx.beginPath(); cx.ellipse(x + 4 + Math.cos(a) * 30, SOL - h + Math.sin(a) * 18 + 8, 34, 9, a, 0, 7); cx.fill(); }
+  }
+}
+function decorVille(M) {
+  const lointain = camX * .15;
+  for (let i = Math.floor(lointain / 90) - 1; i < (lointain + VW) / 90 + 1; i++) {
+    const h = 120 + ((i * 71) % 110); cx.fillStyle = M.loin; cx.fillRect(i * 90 - lointain, SOL - h - 40, 80, h + 40);
+  }
+  const off = camX * .45;
+  for (let i = Math.floor(off / 140) - 1; i < (off + VW) / 140 + 1; i++) {
+    const x = i * 140 - off, h = 110 + ((i * 53) % 120), w = 120;
+    cx.fillStyle = ['#6c5b7b', '#355c7d', '#c06c84', '#5a7d6a'][((i % 4) + 4) % 4]; cx.fillRect(x, SOL - h, w, h);
+    cx.fillStyle = 'rgba(255,240,180,.75)';
+    for (let yy = SOL - h + 14; yy < SOL - 24; yy += 28) for (let xx = x + 14; xx < x + w - 20; xx += 30) cx.fillRect(xx, yy, 14, 16);
+  }
+}
+
+function dessinerObstacle(o, ts) {
+  const vis = x => x > camX - 300 && x < camX + VW + 300;
+  switch (o.type) {
+    case 'arbre': {
+      if (!vis(o.x)) return;
+      cx.save(); cx.translate(o.x, SOL); cx.rotate(o.angle);
+      cx.fillStyle = '#7a4b25'; arrondi(-14, -o.h, 28, o.h, 8); cx.fill();
+      cx.fillStyle = '#5a3518'; for (let y = -o.h + 20; y < -10; y += 26) cx.fillRect(-8, y, 16, 3);
+      cx.fillStyle = '#2f9e44'; cx.beginPath(); cx.arc(0, -o.h - 10, 38, 0, 7); cx.arc(-26, -o.h + 10, 26, 0, 7); cx.arc(26, -o.h + 10, 26, 0, 7); cx.fill();
+      cx.restore();
+      if (o.phase === 'tombe' && o.t < .4) { cx.fillStyle = '#e53935'; cx.font = 'bold 30px sans-serif'; cx.textAlign = 'center'; cx.fillText('!', o.x, SOL - o.h - 60); }
+      break;
+    }
+    case 'sanglier': {
+      if (!vis(o.x)) return; const y = SOL - o.h, b = Math.sin(ts * 20) * 2;
+      cx.fillStyle = '#6d4c41'; arrondi(o.x + 10, y + 4 + b, o.w - 10, o.h - 14, 14); cx.fill();
+      cx.beginPath(); cx.ellipse(o.x + 10, y + 16 + b, 14, 12, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#f0e0c0'; cx.beginPath(); cx.moveTo(o.x - 2, y + 20 + b); cx.lineTo(o.x - 8, y + 12 + b); cx.lineTo(o.x + 2, y + 16 + b); cx.fill();
+      cx.fillStyle = '#000'; cx.beginPath(); cx.arc(o.x + 8, y + 12 + b, 2.5, 0, 7); cx.fill();
+      cx.fillStyle = '#4e342e'; const p = Math.sin(ts * 20) * 5;
+      cx.fillRect(o.x + 16 + p, y + o.h - 12, 6, 12); cx.fillRect(o.x + o.w - 14 - p, y + o.h - 12, 6, 12);
+      for (let k = 0; k < 4; k++) { cx.fillRect(o.x + 18 + k * 9, y + b, 3, 6); }
+      break;
+    }
+    case 'voiture': {
+      if (!vis(o.x)) return; const y = SOL - o.h;
+      cx.fillStyle = '#e53935'; arrondi(o.x, y + 12, o.w, o.h - 22, 8); cx.fill();
+      arrondi(o.x + 22, y - 4, o.w - 44, 22, 8); cx.fill();
+      cx.fillStyle = '#bde3ff'; cx.fillRect(o.x + 28, y + 1, 18, 12); cx.fillRect(o.x + 52, y + 1, 18, 12);
+      cx.fillStyle = '#fff59d'; cx.fillRect(o.x - 2, y + 18, 8, 7);
+      cx.fillStyle = '#222'; for (const wx of [o.x + 20, o.x + o.w - 20]) { cx.beginPath(); cx.arc(wx, SOL - 9, 10, 0, 7); cx.fill(); }
+      cx.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 3; k++) cx.fillRect(o.x + o.w + 8 + k * 14, y + 14 + k * 6, 10, 3);
+      break;
+    }
+    case 'noix': case 'debris': {
+      if (!vis(o.x)) return;
+      if (o.phase === 'alerte' || o.phase === 'chute') { // ombre d'avertissement
+        const a = o.phase === 'alerte' ? .3 + .3 * Math.sin(ts * 25) : .5;
+        cx.fillStyle = `rgba(0,0,0,${a})`; cx.beginPath(); cx.ellipse(o.x, SOL + 2, o.w * .7, 7, 0, 0, 7); cx.fill();
+        if (o.phase === 'alerte') { cx.fillStyle = '#e53935'; cx.font = 'bold 30px sans-serif'; cx.textAlign = 'center'; cx.fillText('!', o.x, 70); }
+      }
+      if (o.phase === 'chute' || o.phase === 'pose') {
+        if (o.type === 'noix') { cx.fillStyle = '#7b4f2c'; cx.beginPath(); cx.arc(o.x, o.y + o.h / 2, o.w / 2, 0, 7); cx.fill(); cx.fillStyle = '#5b3a1e'; cx.fillRect(o.x - 6, o.y + 8, 3, 3); cx.fillRect(o.x + 3, o.y + 8, 3, 3); }
+        else { cx.fillStyle = '#9e9e9e'; cx.fillRect(o.x - o.w / 2, o.y, o.w, o.h); cx.fillStyle = '#bdbdbd'; cx.fillRect(o.x - o.w / 2 + 5, o.y + 5, o.w - 10, 8); cx.fillStyle = '#757575'; cx.fillRect(o.x - o.w / 2, o.y + o.h - 10, o.w, 4); }
+      }
+      break;
+    }
+    case 'elephants': case 'train': {
+      if (!vis(o.x)) return;
+      const est = o.type === 'train';
+      // Panneau / feux
+      cx.fillStyle = '#444'; cx.fillRect(o.x - 30, SOL - 120, 6, 120);
+      const allume = (o.alerte || o.passe) && Math.sin(ts * 14) > 0;
+      cx.fillStyle = allume ? '#ff1744' : '#5a1a1a'; cx.beginPath(); cx.arc(o.x - 27, SOL - 126, 9, 0, 7); cx.fill();
+      if (!est) { cx.fillStyle = '#ffd23f'; cx.fillRect(o.x - 48, SOL - 108, 42, 26); cx.fillStyle = '#333'; cx.font = 'bold 18px sans-serif'; cx.textAlign = 'center'; cx.fillText('🐘', o.x - 27, SOL - 88); }
+      else { cx.fillStyle = '#fff'; cx.fillRect(o.x - 46, SOL - 100, 38, 8); cx.fillStyle = '#e53935'; cx.fillRect(o.x - 46, SOL - 92, 38, 8); }
+      if (est) { cx.fillStyle = '#6d6d6d'; cx.fillRect(o.x - 10, SOL - 4, o.w + 20, 6); }
+      if (o.passe) {
+        const p = (o.cycle - 1.4) / 1.8; // 0..1
+        cx.save(); cx.beginPath(); cx.rect(o.x - 4, 0, o.w + 8, SOL + 4); cx.clip();
+        if (est) {
+          const decal = -260 + p * 900;
+          for (let k = 0; k < 4; k++) { const wx = o.x + decal - k * 210; cx.fillStyle = k === 0 ? '#1565c0' : '#1e88e5'; arrondi(wx, SOL - 150, 200, 140, 14); cx.fill();
+            cx.fillStyle = '#e3f2fd'; for (let f = 0; f < 4; f++) cx.fillRect(wx + 14 + f * 46, SOL - 128, 32, 34); cx.fillStyle = '#ffd23f'; cx.fillRect(wx, SOL - 70, 200, 8); }
+        } else {
+          const decal = -200 + p * 700;
+          for (let k = 0; k < 3; k++) { const ex = o.x + decal - k * 170, b = Math.sin(ts * 10 + k) * 3; cx.fillStyle = '#8e99a6';
+            cx.beginPath(); cx.ellipse(ex, SOL - 70 + b, 70, 50, 0, 0, 7); cx.fill();
+            cx.beginPath(); cx.arc(ex + 66, SOL - 96 + b, 30, 0, 7); cx.fill();
+            cx.fillStyle = '#76818e'; cx.beginPath(); cx.ellipse(ex + 52, SOL - 92 + b, 18, 26, 0, 0, 7); cx.fill();
+            cx.strokeStyle = '#8e99a6'; cx.lineWidth = 12; cx.beginPath(); cx.moveTo(ex + 90, SOL - 90 + b); cx.quadraticCurveTo(ex + 108, SOL - 50, ex + 96, SOL - 30); cx.stroke();
+            cx.fillStyle = '#8e99a6'; for (const lx of [-40, -10, 22, 46]) cx.fillRect(ex + lx, SOL - 40, 18, 40 + (lx % 2 ? b : -b));
+            cx.fillStyle = '#000'; cx.beginPath(); cx.arc(ex + 76, SOL - 104 + b, 3, 0, 7); cx.fill(); }
+        }
+        cx.restore();
+      }
+      break;
+    }
+  }
+}
+
+function dessinerRefuge(x, ts) {
+  if (x > camX + VW + 300) return;
+  cx.fillStyle = '#7cc576'; cx.beginPath(); cx.moveTo(x - 60, SOL); cx.quadraticCurveTo(x + 120, SOL - 190, x + 400, SOL - 170); cx.lineTo(x + 600, SOL); cx.fill();
+  cx.fillStyle = '#fff'; cx.fillRect(x - 6, SOL - 160, 8, 160);
+  const f = Math.sin(ts * 6) * 6;
+  cx.fillStyle = '#ffd23f'; cx.beginPath(); cx.moveTo(x + 2, SOL - 160); cx.lineTo(x + 70, SOL - 145 + f); cx.lineTo(x + 2, SOL - 125); cx.fill();
+  cx.fillStyle = '#0b3d5c'; cx.font = 'bold 16px sans-serif'; cx.textAlign = 'left'; cx.fillText('REFUGE', x + 10, SOL - 136 + f / 2);
+}
+
+function dessinerJoueur(ts) {
+  const j = joueur;
+  if (j.invu > 0 && Math.floor(j.invu * 12) % 2) return;
+  const x = j.x + j.w / 2, y = j.y, d = j.dir;
+  const course = j.sol && Math.abs(j.vx) > 20, p = course ? Math.sin(j.anim * 6) : 0;
+  cx.save(); cx.translate(x, y); cx.scale(d, 1);
+  // Jambes
+  cx.strokeStyle = '#1f3c88'; cx.lineWidth = 7; cx.lineCap = 'round';
+  if (j.sol) { cx.beginPath(); cx.moveTo(0, 34); cx.lineTo(p * 10, 50); cx.moveTo(0, 34); cx.lineTo(-p * 10, 50); cx.stroke(); }
+  else { cx.beginPath(); cx.moveTo(0, 34); cx.lineTo(9, 44); cx.moveTo(0, 34); cx.lineTo(-8, 48); cx.stroke(); }
+  // Corps (t-shirt orange)
+  cx.fillStyle = '#ff7043'; arrondi(-10, 16, 20, 22, 7); cx.fill();
+  // Bras
+  cx.strokeStyle = '#f3c9a0'; cx.lineWidth = 5;
+  cx.beginPath(); cx.moveTo(0, 22); cx.lineTo(9 - p * 6, 32 - (j.sol ? 0 : 12)); cx.moveTo(0, 22); cx.lineTo(-7 + p * 6, 32); cx.stroke();
+  // Tête
+  cx.fillStyle = '#f3c9a0'; cx.beginPath(); cx.arc(0, 9, 11, 0, 7); cx.fill();
+  cx.fillStyle = '#000'; cx.beginPath(); cx.arc(5, 8, 1.8, 0, 7); cx.fill();
+  cx.strokeStyle = '#000'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(5, 12, 3, .2, 1.6); cx.stroke();
+  // Casquette
+  cx.fillStyle = '#29b6f6'; cx.beginPath(); cx.arc(0, 5, 11, Math.PI, 0); cx.fill(); cx.fillRect(0, 2, 15, 4);
+  cx.restore();
+}
+
+function dessinerVague(ts) {
+  const fx = vague.x;
+  if (fx < camX - 120) { // vague hors écran : indicateur
+    return;
+  }
+  const hMax = 330;
+  const gr = cx.createLinearGradient(0, SOL - hMax, 0, H); gr.addColorStop(0, '#4fc3f7'); gr.addColorStop(1, '#0d47a1');
+  cx.fillStyle = gr; cx.beginPath(); cx.moveTo(camX - 50, H);
+  cx.lineTo(camX - 50, SOL - hMax + 40);
+  for (let x = camX - 50; x < fx - 60; x += 20) cx.lineTo(x, SOL - hMax + 40 + Math.sin(x * .03 + ts * 4) * 10);
+  cx.bezierCurveTo(fx - 20, SOL - hMax - 10, fx + 70, SOL - hMax + 30, fx + 50, SOL - hMax + 110 + Math.sin(ts * 5) * 6);
+  cx.bezierCurveTo(fx + 20, SOL - hMax + 70, fx - 10, SOL - hMax + 120, fx + 10, SOL - 60);
+  cx.lineTo(fx + 40, H); cx.closePath(); cx.fill();
+  // Écume
+  cx.fillStyle = 'rgba(255,255,255,.9)';
+  for (let k = 0; k < 9; k++) { const a = k / 8; cx.beginPath(); cx.arc(fx - 30 + a * 80 + Math.sin(ts * 6 + k) * 4, SOL - hMax + 20 + a * a * 80 + Math.cos(ts * 5 + k) * 4, 12 - a * 4, 0, 7); cx.fill(); }
+  for (let k = 0; k < 6; k++) { cx.beginPath(); cx.arc(fx + 20 + Math.sin(ts * 7 + k) * 6, SOL - 10 - k * 14, 9, 0, 7); cx.fill(); }
+}
+
+function dessinerHUD() {
+  if (!niv) return;
+  // Barre de progression
+  const bw = Math.min(360, VW * .42), bx = (VW - bw) / 2, by = 14;
+  cx.fillStyle = 'rgba(0,0,0,.35)'; arrondi(bx - 6, by - 6, bw + 12, 22, 11); cx.fill();
+  cx.fillStyle = 'rgba(255,255,255,.35)'; arrondi(bx, by, bw, 10, 5); cx.fill();
+  const pj = Math.max(0, Math.min(1, joueur.x / niv.fin)), pv = Math.max(0, Math.min(1, vague.x / niv.fin));
+  cx.fillStyle = '#1e88e5'; arrondi(bx, by, Math.max(10, bw * pv), 10, 5); cx.fill();
+  cx.font = '16px sans-serif'; cx.textAlign = 'center'; cx.fillText('🌊', bx + bw * pv, by + 26);
+  cx.fillStyle = '#ffd23f'; cx.beginPath(); cx.arc(bx + bw * pj, by + 5, 8, 0, 7); cx.fill(); cx.strokeStyle = '#0b3d5c'; cx.lineWidth = 2; cx.stroke();
+  cx.fillText('🏁', bx + bw + 14, by + 10);
+  // Temps
+  const reste = Math.max(0, REGLAGES.dureePartie - temps);
+  cx.font = 'bold 28px sans-serif'; cx.fillStyle = reste < 10 ? '#ff5252' : '#fff'; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.lineWidth = 4;
+  const txt = Math.ceil(reste) + ' s'; cx.strokeText(txt, VW / 2, by + 52); cx.fillText(txt, VW / 2, by + 52);
+  // Étoiles
+  cx.textAlign = 'left'; cx.font = 'bold 22px sans-serif';
+  etoile(30, 30, 12); cx.fillStyle = '#fff'; cx.strokeText('' + joueur.etoiles, 48, 38); cx.fillText('' + joueur.etoiles, 48, 38);
+  // Vague proche
+  if (etat === 'jeu' && joueur.x - vague.x < 260) {
+    cx.textAlign = 'center'; cx.font = 'bold 22px sans-serif'; cx.fillStyle = '#ff5252';
+    if (Math.sin(performance.now() / 90) > 0) { cx.strokeText('Vite ! La vague arrive !', VW / 2, 120); cx.fillText('Vite ! La vague arrive !', VW / 2, 120); }
+  }
+  // Compte à rebours
+  if (etat === 'compte') {
+    const n = Math.ceil(compte), t = n > 0 ? n : 'Partez !';
+    cx.textAlign = 'center'; cx.font = 'bold 80px sans-serif'; cx.fillStyle = '#ffd23f'; cx.strokeStyle = '#0b3d5c'; cx.lineWidth = 8;
+    cx.strokeText(t, VW / 2, H / 2); cx.fillText(t, VW / 2, H / 2);
+    cx.font = 'bold 20px sans-serif'; cx.fillStyle = '#fff'; cx.lineWidth = 4;
+    const aide = 'Cours vers la droite jusqu\'au refuge 🏁'; cx.strokeText(aide, VW / 2, H / 2 + 44); cx.fillText(aide, VW / 2, H / 2 + 44);
+  }
+}
+
+function dessinerFondMenu(ts) {
+  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b3d5c'); g.addColorStop(1, '#1e88e5');
+  cx.fillStyle = g; cx.fillRect(0, 0, VW, H);
+  cx.fillStyle = 'rgba(255,255,255,.15)';
+  for (let k = 0; k < 3; k++) { cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x <= VW; x += 20) cx.lineTo(x, H - 60 - k * 30 + Math.sin(x * .02 + ts * (1 + k * .3)) * 12); cx.lineTo(VW, H); cx.fill(); }
+}
+
+// ---------- Interface ----------
+function afficher(id) { for (const e of document.querySelectorAll('.ecran:not(#tourne)')) e.classList.toggle('on', e.id === id); }
+function controles(on) { for (const id of ['ctrlG', 'ctrlD', 'bPause']) document.getElementById(id).classList.toggle('on', on); }
+function basculerPause() {
+  if (etat === 'jeu' || etat === 'compte') { etat = 'pause'; afficher('ePause'); controles(false); }
+  else if (etat === 'pause') { etat = 'jeu'; afficher(null); controles(true); }
+}
+function majMenu() {
+  for (const [cle, id, txt] of [['jungle', 'rJungle', 'Arbres qui tombent, sangliers, éléphants'], ['ville', 'rVille', 'Débris, voitures, trains']]) {
+    const r = lireRecord(cle); document.getElementById(id).textContent = r ? `${r.gagne ? '🏁 Réussi' : 'Pas encore réussi'} · ⭐ ${r.etoiles}` : txt;
+  }
+}
+const clic = (id, f) => document.getElementById(id).addEventListener('click', e => { Son.init(); f(e); });
+clic('cJungle', () => nouvellePartie('jungle'));
+clic('cVille', () => nouvellePartie('ville'));
+clic('bRejouer', () => nouvellePartie(monde));
+clic('bMenu', () => { etat = 'menu'; niv = null; majMenu(); afficher('eAccueil'); });
+clic('bQuitter', () => { etat = 'menu'; niv = null; majMenu(); afficher('eAccueil'); controles(false); });
+clic('bReprendre', basculerPause);
+document.getElementById('bPause').addEventListener('pointerdown', e => { e.preventDefault(); basculerPause(); });
+clic('bSon', () => { Son.actif = !Son.actif; document.getElementById('bSon').textContent = Son.actif ? '🔊' : '🔇'; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (etat === 'jeu' || etat === 'compte')) basculerPause(); });
+const mq = window.matchMedia('(orientation: portrait)');
+const surOrientation = () => { if (mq.matches && (etat === 'jeu' || etat === 'compte')) basculerPause(); };
+mq.addEventListener ? mq.addEventListener('change', surOrientation) : mq.addListener(surOrientation);
+majMenu();
+
+// ---------- Boucle principale ----------
+let avant = performance.now();
+function boucle(t) {
+  const dt = Math.min(1 / 30, (t - avant) / 1000); avant = t;
+  maj(dt); dessiner();
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+
+// Mode hors ligne (PWA)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Accès pour les tests automatiques
+window.__jeu = { get etat() { return etat; }, get joueur() { return joueur; }, get vague() { return vague; }, get niv() { return niv; }, touches, sauter: () => { tamponSaut = .14; }, get temps() { return temps; } };
+</script>
+</body>
+</html>
